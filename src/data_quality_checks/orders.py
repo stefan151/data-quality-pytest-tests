@@ -1,6 +1,5 @@
-"""Generate synthetic orders, scan a CSV, and build alert eval cases."""
+"""Generate sample orders and check their CSV records."""
 
-import argparse
 import csv
 import json
 import random
@@ -10,9 +9,7 @@ from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from llm_alert_workflow.alerts import sample_alert
-
-from llm_data_quality_evals.reference import label_case
+from data_quality_checks.alerts import sample_alert
 
 
 CHECK_FIELDS = {
@@ -117,67 +114,26 @@ def find_issues(rows: list[dict]) -> dict[str, list[dict]]:
     }
 
 
-def build_alert_case(check: str, rows: list[dict], affected: list[dict]) -> dict:
-    field = CHECK_FIELDS[check]
-    alert = sample_alert(check, field, rows, affected)
-    if check == "outlier":
-        alert.update(min=MIN_AMOUNT, max=MAX_AMOUNT)
-    return label_case(f"batch_{check}_{field}", alert, [row["record_id"] for row in affected])
-
-
 def scan_orders(path: Path) -> dict:
     rows = read_orders(path)
-    issues = find_issues(rows)
-    return {
-        "rows_scanned": len(rows),
-        "findings": {
-            check: {
-                "field": CHECK_FIELDS[check],
-                "affected_rows": len(affected),
-                "record_ids": [row["record_id"] for row in affected],
-            }
-            for check, affected in issues.items()
-        },
-        "cases": [build_alert_case(check, rows, affected) for check, affected in issues.items()],
-    }
+    findings = {}
+    alerts = {}
+    for check, affected in find_issues(rows).items():
+        field = CHECK_FIELDS[check]
+        findings[check] = {
+            "field": field,
+            "affected_rows": len(affected),
+            "record_ids": [row["record_id"] for row in affected],
+        }
+        alert = sample_alert(check, field, rows, affected)
+        if check == "outlier":
+            alert.update(min=MIN_AMOUNT, max=MAX_AMOUNT)
+        alerts[check] = alert
+
+    return {"rows_scanned": len(rows), "findings": findings, "alerts": alerts}
 
 
 def write_report(path: Path, report: dict) -> None:
     with _output_file(path) as output:
         json.dump(report, output, indent=2, ensure_ascii=False)
         output.write("\n")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    generate = commands.add_parser("generate", help="Write a reproducible synthetic orders CSV")
-    generate.add_argument("csv", type=Path)
-    generate.add_argument("--rows", type=int, default=10_000)
-    generate.add_argument("--seed", type=int, default=42)
-    scan = commands.add_parser("scan", help="Scan every row and write findings with eval cases")
-    scan.add_argument("csv", type=Path)
-    scan.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-
-    try:
-        if args.command == "generate":
-            generate_orders(args.csv, args.rows, args.seed)
-            print(f"Generated {args.rows:,} orders at {args.csv} (seed {args.seed}).")
-            return
-
-        if args.csv.resolve() == args.output.resolve():
-            raise ValueError("Use different paths for the input CSV and output report.")
-        report = scan_orders(args.csv)
-        write_report(args.output, report)
-    except (OSError, ValueError, csv.Error) as error:
-        parser.error(str(error))
-
-    print(f"Scanned {report['rows_scanned']:,} orders.")
-    for check, finding in report["findings"].items():
-        print(f"{check} on {finding['field']}: {finding['affected_rows']:,} affected rows")
-    print(f"Wrote all findings and {len(report['cases'])} alert evals to {args.output}.")
-
-
-if __name__ == "__main__":
-    main()

@@ -1,26 +1,23 @@
-# LLM QA Evals
+# Data Quality Pytest Tests
 
-Use pytest to check a data-quality scanner and measure how a model handles the alerts it produces. A live test sends an alert to the workflow and grades the reply against the expected severity, evidence, and rule citation. [Model workflow](https://github.com/stefan151/llm-alert-workflow)
+Check CSV data for duplicate order references or hours, missing readings, out-of-range amounts, and rental totals that do not add up. The tests use small fixtures and a repeatable 10,000-row orders file. They run locally with Python and pytest.
 
 ## Run the tests
 
-Use Python 3.10 or newer in a virtual environment. Installing this project also installs the workflow version pinned in `pyproject.toml`.
+Use Python 3.10 or newer in a virtual environment.
 
 ```text
-python -m pip install -e .
+python -m pip install -e ".[test]"
 python -m pytest
 ```
 
-The default suite runs offline. To ask a real model about the Beijing PM2.5 alerts, start your model server and run the following command. The data comes from UCI.
+## Scan a public dataset
 
 ```text
-python -m pytest -m live --dataset beijing_pm25
+python -m data_quality_checks.public_data beijing_pm25
+python -m data_quality_checks.public_data bike_hourly
 ```
 
-In PyCharm, choose the project's virtual environment and click Run next to the test in `evals/test_live.py`. With no dataset option, it uses your public scan report if present and the bundled alerts otherwise. [Live setup and flags](docs/running.md#live-evals)
+These commands fetch the CSV through UCI, check the file's checksum, and print the finding counts. Use `--data-dir reports/public` to scan CSVs already in that folder. Pytest uses local fixtures and a fake HTTP response for the API check.
 
-## Add an eval
-
-Add the alert and its expected answer to [`cases/alerts.json`](cases/alerts.json). [`conftest.py`](conftest.py) loads the cases. [`grading.py`](src/llm_data_quality_evals/grading.py) checks the returned result.
-
-See a real run and the cases Qwen missed in the [eval report](docs/eval-report.md).
+Rules live in [`requirements.v1.json`](src/data_quality_checks/requirements.v1.json). The [LLM evaluation repo](https://github.com/stefan151/llm-evaluation-tests) uses the scanner to build model inputs.

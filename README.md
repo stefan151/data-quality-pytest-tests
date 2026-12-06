@@ -11,6 +11,8 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 
+`tests/` contains the pytest suite. The root `conftest.py` holds the sample air-quality fixture.
+
 ## Scan a public dataset
 
 ```text

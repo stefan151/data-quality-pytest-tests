@@ -22,4 +22,4 @@ python -m data_quality_checks.public_data bike_hourly
 
 These commands fetch the CSV through UCI, check the file's checksum, and print the finding counts. Use `--data-dir reports/public` to scan CSVs already in that folder. Pytest uses local fixtures and a fake HTTP response for the API check.
 
-Rules live in [`requirements.v1.json`](src/data_quality_checks/requirements.v1.json). The [LLM evaluation repo](https://github.com/stefan151/llm-evaluation-tests) uses the scanner to build model inputs.
+The scanner's rules live in [`requirements.v1.json`](src/data_quality_checks/requirements.v1.json).

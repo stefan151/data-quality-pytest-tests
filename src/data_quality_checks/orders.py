@@ -1,16 +1,12 @@
 """Generate sample orders and check their CSV records."""
 
 import csv
-import json
 import random
 from collections import Counter
 from contextlib import contextmanager
 from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
-
-from data_quality_checks.alerts import sample_alert
-
 
 CHECK_FIELDS = {
     "duplicate": "order_ref",
@@ -117,23 +113,10 @@ def find_issues(rows: list[dict]) -> dict[str, list[dict]]:
 def scan_orders(path: Path) -> dict:
     rows = read_orders(path)
     findings = {}
-    alerts = {}
     for check, affected in find_issues(rows).items():
-        field = CHECK_FIELDS[check]
         findings[check] = {
-            "field": field,
+            "field": CHECK_FIELDS[check],
             "affected_rows": len(affected),
             "record_ids": [row["record_id"] for row in affected],
         }
-        alert = sample_alert(check, field, rows, affected)
-        if check == "outlier":
-            alert.update(min=MIN_AMOUNT, max=MAX_AMOUNT)
-        alerts[check] = alert
-
-    return {"rows_scanned": len(rows), "findings": findings, "alerts": alerts}
-
-
-def write_report(path: Path, report: dict) -> None:
-    with _output_file(path) as output:
-        json.dump(report, output, indent=2, ensure_ascii=False)
-        output.write("\n")
+    return {"rows_scanned": len(rows), "findings": findings}

@@ -1,37 +1,27 @@
-"""Fetch and scan the two public UCI datasets used for triage."""
+"""Check CSV data from the UCI repository or a local directory."""
 
 import argparse
 import csv
 import json
 from collections import Counter
 from hashlib import sha256
-from io import BytesIO, StringIO
+from io import StringIO
 from math import isfinite
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from urllib.request import urlopen
-from zipfile import ZipFile
 
-from data_quality_checks.alerts import sample_alert
 from data_quality_checks.rules import requirements_for
 
 
 SOURCES = {
     "bike_hourly": {
         "uci_id": 275,
-        "url": "https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip",
-        "archive": "bike-sharing.zip",
-        "member": "hour.csv",
-        "sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
+        "api_sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
         "source": "https://doi.org/10.24432/C5W894",
         "columns": ("dteday", "hr", "casual", "registered", "cnt"),
     },
     "beijing_pm25": {
         "uci_id": 381,
-        "url": "https://archive.ics.uci.edu/static/public/381/beijing+pm2+5+data.zip",
-        "archive": "beijing-pm25.zip",
-        "member": "PRSA_data_2010.1.1-2014.12.31.csv",
-        "sha256": "4127f868775e31b3956522adc0ec75af8937dde6a3896e8beed3a376c6d27f1c",
         "api_sha256": "670a47f8c76eb5de5936354a4c5de70ce5d5da76e2483c9df3884030aded8016",
         "source": "https://doi.org/10.24432/C5JS49",
         "columns": ("year", "month", "day", "hour", "pm2.5"),
@@ -46,31 +36,6 @@ def dataset_path(data_dir: Path, dataset: str) -> Path:
     path = (root / f"{dataset}.csv").resolve()
     if path.parent != root:
         raise ValueError("Dataset path must be inside the configured data directory.")
-    return path
-
-
-def fetch_dataset(data_dir: Path, dataset: str) -> Path:
-    path = dataset_path(data_dir, dataset)
-    source = SOURCES[dataset]
-    if path.is_file() and sha256(path.read_bytes()).hexdigest() == source["sha256"]:
-        return path
-
-    archive_path = data_dir / source["archive"]
-    if archive_path.is_file():
-        archive_bytes = archive_path.read_bytes()
-    else:
-        with urlopen(source["url"], timeout=45) as response:
-            archive_bytes = response.read()
-    with ZipFile(BytesIO(archive_bytes)) as archive:
-        contents = archive.read(source["member"])
-    if sha256(contents).hexdigest() != source["sha256"]:
-        raise ValueError(f"Source checksum changed for {dataset!r}.")
-
-    data_dir.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=data_dir) as temporary:
-        staging = Path(temporary) / path.name
-        staging.write_bytes(contents)
-        staging.replace(path)
     return path
 
 
@@ -160,14 +125,13 @@ def scan_api_dataset(dataset: str) -> dict:
     with urlopen(csv_url, timeout=45) as response:
         contents = response.read()
     digest = sha256(contents).hexdigest()
-    if digest != source.get("api_sha256", source["sha256"]):
+    if digest != source["api_sha256"]:
         raise ValueError(f"UCI API CSV checksum changed for {dataset!r}.")
     return _scan_rows(dataset, _read_rows(contents, dataset, f"UCI dataset {uci_id}"), digest)
 
 
 def _scan_rows(dataset: str, rows: list[dict], digest: str) -> dict:
     findings = {}
-    alerts = {}
     for requirement in requirements_for(dataset):
         affected = _find_issues(rows, requirement)
         requirement_id = requirement["id"]
@@ -175,16 +139,12 @@ def _scan_rows(dataset: str, rows: list[dict], digest: str) -> dict:
             "affected_rows": len(affected),
             "record_ids": [row["record_id"] for row in affected],
         }
-        alert = sample_alert(requirement["check"], requirement["field"], rows, affected)
-        alert["dataset"] = dataset
-        alerts[requirement_id] = alert
     return {
         "dataset": dataset,
         "source": SOURCES[dataset]["source"],
         "sha256": digest,
         "rows_scanned": len(rows),
         "findings": findings,
-        "alerts": alerts,
     }
 
 

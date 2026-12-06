@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-data-quality-evals"
+version = "0.1.0"
+description = "Pytest checks and live evals for data-quality triage"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "llm-alert-workflow @ git+https://github.com/stefan151/llm-alert-workflow.git@a84c1215d99569e5e3bd7025d676c3abd394cc91",
+    "pytest>=8,<10",
+    "jsonschema>=4.20,<5",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-p llm_data_quality_evals.pytest_options"
+testpaths = ["tests", "evals"]
+markers = ["live: calls the configured model API"]
+junit_logging = "system-out"

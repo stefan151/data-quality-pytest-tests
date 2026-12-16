@@ -8,12 +8,20 @@ from hashlib import sha256
 from io import StringIO
 from math import isfinite
 from pathlib import Path
+from typing import TypedDict
 from urllib.request import urlopen
 
 from data_quality_checks.rules import requirements_for
 
 
-SOURCES = {
+class DatasetSource(TypedDict):
+    uci_id: int
+    api_sha256: str
+    source: str
+    columns: tuple[str, ...]
+
+
+SOURCES: dict[str, DatasetSource] = {
     "bike_hourly": {
         "uci_id": 275,
         "api_sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
@@ -148,7 +156,7 @@ def _scan_rows(dataset: str, rows: list[dict], digest: str) -> dict:
     }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=SOURCES)
     parser.add_argument("--data-dir", type=Path, help="Read an existing CSV from this directory")

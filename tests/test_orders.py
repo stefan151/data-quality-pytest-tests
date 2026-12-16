@@ -17,11 +17,13 @@ def test_batch_scan_recovers_the_injected_issues_in_10000_orders(tmp_path):
         check: finding["record_ids"] for check, finding in report["findings"].items()
     } == injected
 
+
 @pytest.mark.parametrize(
     ("row", "message"),
     [
         ("r1,ORD-2,C-2,50", "unique record_id"),
         ("r2,ORD-2,C-2,nan", "finite amount_usd"),
+        ("r2,ORD-2,C-2,oops", "invalid amount_usd"),
         ("r2,ORD-2,C-2", "wrong number of fields"),
     ],
 )

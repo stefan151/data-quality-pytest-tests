@@ -10,3 +10,11 @@ build/
 dist/
 reports/
 *.gguf
+
+.idea/
+.mypy_cache/
+.ruff_cache/
+.coverage.*
+coverage.xml
+htmlcov/
+*.log
